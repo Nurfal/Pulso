@@ -37,3 +37,6 @@ $RECYCLE.BIN/
 # Local secrets
 appsettings.*.json
 *.pfx
+
+# Build artifacts
+artifacts/
