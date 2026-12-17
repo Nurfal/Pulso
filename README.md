@@ -17,3 +17,6 @@ El reproductor tendrá 3 estados diferenciados.
 - **Deshabilitado**: Todos los botones en gris y no se puede usar las funciones del reproductor.
 - **Habilitado en pausa**: Todos los botones habilitados y en funcionamiento, no se escucha música.
 - **Habilitado en reproducción**: Todos los botones habilitados y en funcionamiento, se escucha música.
+
+##### Diseño inicial con Figma
+![alt text](image.png)
