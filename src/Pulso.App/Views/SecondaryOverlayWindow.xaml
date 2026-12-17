@@ -1,0 +1,14 @@
+<Window x:Class="Pulso.App.Views.SecondaryOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Pulso Secondary"
+        Width="360"
+        Height="58"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        Topmost="True"
+        ResizeMode="NoResize">
+    <Border Background="{StaticResource PulsoSurfaceBrush}" CornerRadius="12"/>
+</Window>

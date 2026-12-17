@@ -20,3 +20,8 @@ El reproductor tendrá 3 estados diferenciados.
 
 ##### Diseño inicial con Figma
 ![alt text](Photos/image.png)
+
+## Desarrollo
+
+La especificacion tecnica del MVP y la configuracion de Spotify se encuentran en
+[docs/mvp-spec.md](docs/mvp-spec.md) y [docs/spotify-setup.md](docs/spotify-setup.md).

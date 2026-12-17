@@ -1,0 +1,33 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulso.Core", "src\Pulso.Core\Pulso.Core.csproj", "{A1E2E1E2-1A1A-4A1A-9A1A-1A1A1A1A1A1A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulso.App", "src\Pulso.App\Pulso.App.csproj", "{B2E2E1E2-2B2B-4B2B-9B2B-2B2B2B2B2B2B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Pulso.Core.Tests", "tests\Pulso.Core.Tests\Pulso.Core.Tests.csproj", "{C3E2E1E2-3C3C-4C3C-9C3C-3C3C3C3C3C3C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A1E2E1E2-1A1A-4A1A-9A1A-1A1A1A1A1A1A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1E2E1E2-1A1A-4A1A-9A1A-1A1A1A1A1A1A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1E2E1E2-1A1A-4A1A-9A1A-1A1A1A1A1A1A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1E2E1E2-1A1A-4A1A-9A1A-1A1A1A1A1A1A1A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B2E2E1E2-2B2B-4B2B-9B2B-2B2B2B2B2B2B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B2E2E1E2-2B2B-4B2B-9B2B-2B2B2B2B2B2B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B2E2E1E2-2B2B-4B2B-9B2B-2B2B2B2B2B2B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B2E2E1E2-2B2B-4B2B-9B2B-2B2B2B2B2B2B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C3E2E1E2-3C3C-4C3C-9C3C-3C3C3C3C3C3C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C3E2E1E2-3C3C-4C3C-9C3C-3C3C3C3C3C3C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C3E2E1E2-3C3C-4C3C-9C3C-3C3C3C3C3C3C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C3E2E1E2-3C3C-4C3C-9C3C-3C3C3C3C3C3C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
