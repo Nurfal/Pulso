@@ -1,46 +1,37 @@
-using Pulso.Core.Models;
-using System.Runtime.InteropServices;
-
 namespace Pulso.App.Native;
 
 public sealed class TaskbarPositioner
 {
     private const int Width = 360;
-    private const int Height = 58;
-    private const uint SwpNozorder = 0x0004;
+    private const int Height = 48;
+    private const int SecondaryClockWidth = 120;
+    private const nint HwndTopmost = -1;
     private const uint SwpNoactivate = 0x0010;
+    private const uint SwpShowwindow = 0x0040;
 
-    public void Position(nint windowHandle)
+    public void Position(nint windowHandle, nint taskbarHandle)
     {
-        var tray = NativeMethods.FindWindowW("Shell_TrayWnd", null);
-        var monitors = NativeMethods.EnumerateMonitors();
-        var primary = monitors.FirstOrDefault(m => m.IsPrimary) ?? monitors.FirstOrDefault();
-        if (primary is null) return;
+        if (!NativeMethods.GetWindowRect(taskbarHandle, out var taskbarRect))
+            return;
 
-        if (tray != nint.Zero && NativeMethods.GetWindowRect(tray, out var trayRect))
+        var x = taskbarRect.Right - Width - 8;
+        var primaryTaskbar = NativeMethods.FindWindowW("Shell_TrayWnd", null);
+        if (taskbarHandle == primaryTaskbar)
         {
-            var onPrimary = trayRect.Right - trayRect.Left;
-            if (onPrimary > primary.Width)
-                primary = monitors.FirstOrDefault(m => m.Handle == NativeMethods.MonitorFromWindow(tray, 2)) ?? primary;
+            var notify = NativeMethods.FindWindowExW(taskbarHandle, nint.Zero, "TrayNotifyWnd", null);
+            if (notify != nint.Zero && NativeMethods.GetWindowRect(notify, out var notifyRect))
+                x = notifyRect.Left - Width - 8;
+        }
+        else
+        {
+            x -= SecondaryClockWidth;
         }
 
-        var x = primary.Left + primary.Width - Width - 16;
-        var y = primary.Top + primary.Height - Height - 10;
-        NativeMethods.SetWindowPos(windowHandle, nint.Zero, x, y, Width, Height,
-            SwpNozorder | SwpNoactivate);
+        var y = taskbarRect.Top + (taskbarRect.Bottom - taskbarRect.Top - Height) / 2;
+        NativeMethods.SetWindowPos(windowHandle, HwndTopmost, x, y, Width, Height,
+            SwpNoactivate | SwpShowwindow);
     }
 
-    public bool IsExclusiveFullscreenLikely()
-    {
-        var foreground = NativeMethods.GetForegroundWindow();
-        if (foreground == nint.Zero) return false;
-        if (!NativeMethods.GetWindowRect(foreground, out var rect)) return false;
-
-        var monitors = NativeMethods.EnumerateMonitors();
-        return monitors.Any(m =>
-            rect.Left <= m.Left &&
-            rect.Top <= m.Top &&
-            rect.Right >= m.Left + m.Width &&
-            rect.Bottom >= m.Top + m.Height);
-    }
+    public bool IsExclusiveFullscreenLikely(nint taskbarHandle)
+        => NativeMethods.IsFullscreenAppOnMonitor(taskbarHandle);
 }

@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
-using System.Windows.Threading;
 using System.IO;
+using System.Windows;
 using System.Windows.Media.Imaging;
 using Pulso.Core.Media;
 using Pulso.Core.Models;
@@ -26,7 +26,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         _favorites = favorites;
         _media.TrackChanged += (_, track) =>
         {
-            Dispatcher.CurrentDispatcher.Invoke(() =>
+            System.Windows.Application.Current.Dispatcher.Invoke(() =>
             {
                 Title = track?.Title ?? "Sin reproducción";
                 Artist = track?.Artist ?? "Spotify";
@@ -38,7 +38,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         };
         _media.StateChanged += (_, state) =>
         {
-            Dispatcher.CurrentDispatcher.Invoke(() => State = state);
+            System.Windows.Application.Current.Dispatcher.Invoke(() => State = state);
         };
 
         PlayPauseCommand = new RelayCommand(_media.PlayPauseAsync, () => State != PlayerState.Disabled);

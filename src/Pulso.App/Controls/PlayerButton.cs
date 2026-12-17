@@ -3,7 +3,7 @@ using System.Windows.Controls;
 
 namespace Pulso.App.Controls;
 
-public sealed class PlayerButton : Button
+public sealed class PlayerButton : System.Windows.Controls.Button
 {
     static PlayerButton()
     {

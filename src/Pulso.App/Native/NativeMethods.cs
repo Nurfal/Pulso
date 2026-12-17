@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using Pulso.Core.Models;
 
 namespace Pulso.App.Native;
@@ -6,10 +7,18 @@ namespace Pulso.App.Native;
 internal static partial class NativeMethods
 {
     private const int GwlExStyle = -20;
+    private const int GwlStyle = -16;
     private const nint WsExToolwindow = 0x00000080;
     private const nint WsExNoactivate = 0x08000000;
+    private const nint WsCaption = 0x00C00000;
+    private const nint WsThickframe = 0x00040000;
     private const int SwHide = 0;
     private const int SwShownoactivate = 4;
+    private const nint HwndTopmost = -1;
+    private const uint SwpNomove = 0x0002;
+    private const uint SwpNosize = 0x0001;
+    private const uint SwpNoactivate = 0x0010;
+    private const uint SwpShowwindow = 0x0040;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect
@@ -29,6 +38,11 @@ internal static partial class NativeMethods
 
     [LibraryImport("user32.dll")]
     public static partial nint FindWindowW([MarshalAs(UnmanagedType.LPWStr)] string? className,
+        [MarshalAs(UnmanagedType.LPWStr)] string? windowName);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint FindWindowExW(nint parent, nint childAfter,
+        [MarshalAs(UnmanagedType.LPWStr)] string? className,
         [MarshalAs(UnmanagedType.LPWStr)] string? windowName);
 
     [LibraryImport("user32.dll")]
@@ -56,6 +70,17 @@ internal static partial class NativeMethods
     public static partial bool ShowWindow(nint hWnd, int nCmdShow);
 
     [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool IsWindowVisible(nint hWnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumWindows(EnumWindowsProc callback, nint lParam);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "GetClassNameW")]
+    public static extern int GetClassName(nint hWnd, StringBuilder className, int maxCount);
+
+    [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
 
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW")]
@@ -66,6 +91,7 @@ internal static partial class NativeMethods
     public static partial bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 
     public delegate bool MonitorEnumProc(nint hMonitor, nint hdc, ref Rect rect, nint data);
+    public delegate bool EnumWindowsProc(nint hWnd, nint lParam);
 
     public static void ApplyToolWindowStyles(nint hwnd)
     {
@@ -75,6 +101,77 @@ internal static partial class NativeMethods
 
     public static void HideWindow(nint hwnd) => ShowWindow(hwnd, SwHide);
     public static void ShowWithoutActivation(nint hwnd) => ShowWindow(hwnd, SwShownoactivate);
+
+    public static void ReassertTopmost(nint hwnd)
+    {
+        _ = SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0,
+            SwpNomove | SwpNosize | SwpNoactivate | SwpShowwindow);
+    }
+
+    public static bool IsFullscreenAppOnMonitor(nint taskbarHandle)
+    {
+        var taskbarMonitor = MonitorFromWindow(taskbarHandle, 2);
+        if (taskbarMonitor == nint.Zero) return false;
+
+        var found = false;
+        EnumWindows((nint hWnd, nint _) =>
+        {
+            if (!IsWindowVisible(hWnd)) return true;
+
+            var className = new StringBuilder(256);
+            _ = GetClassName(hWnd, className, className.Capacity);
+            var name = className.ToString();
+            if (name.StartsWith("HwndWrapper[Pulso.App", StringComparison.Ordinal) ||
+                name is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")
+                return true;
+
+            if (MonitorFromWindow(hWnd, 2) != taskbarMonitor) return true;
+            if (!GetWindowRect(hWnd, out var rect)) return true;
+            if (!GetMonitorRect(taskbarMonitor, out var monitorRect)) return true;
+
+            var isFullMonitor = rect.Left <= monitorRect.Left &&
+                                rect.Top <= monitorRect.Top &&
+                                rect.Right >= monitorRect.Right &&
+                                rect.Bottom >= monitorRect.Bottom;
+            if (!isFullMonitor) return true;
+
+            var style = GetWindowLongPtr(hWnd, GwlStyle);
+            var hasWindowFrame = (style & (WsCaption | WsThickframe)) != 0;
+            if (hasWindowFrame) return true;
+
+            found = true;
+            return false;
+        }, nint.Zero);
+
+        return found;
+    }
+
+    public static bool GetMonitorRect(nint hMonitor, out Rect rect)
+    {
+        var info = new MonitorInfoInternal { Size = (uint)Marshal.SizeOf<MonitorInfoInternal>() };
+        if (!GetMonitorInfoW(hMonitor, ref info))
+        {
+            rect = default;
+            return false;
+        }
+
+        rect = info.Monitor;
+        return true;
+    }
+
+    public static IReadOnlyList<nint> EnumerateTaskbarWindows()
+    {
+        var taskbars = new List<nint>();
+        var primary = FindWindowW("Shell_TrayWnd", null);
+        if (primary != nint.Zero)
+            taskbars.Add(primary);
+
+        var secondary = nint.Zero;
+        while ((secondary = FindWindowExW(nint.Zero, secondary, "Shell_SecondaryTrayWnd", null)) != nint.Zero)
+            taskbars.Add(secondary);
+
+        return taskbars;
+    }
 
     public static IReadOnlyList<MonitorInfo> EnumerateMonitors()
     {

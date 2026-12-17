@@ -3,27 +3,24 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Pulso.App.Native;
 using Pulso.App.ViewModels;
-using Pulso.Core.Media;
-using Pulso.Core.Spotify;
 
 namespace Pulso.App.Views;
 
 public partial class MainWindow : Window
 {
     private readonly TaskbarPositioner _positioner = new();
+    private readonly nint _taskbarHandle;
 
-    public MainWindow()
+    public MainWindow(PlayerViewModel viewModel, nint taskbarHandle)
     {
         InitializeComponent();
-        var media = new SmtcMediaSessionService();
-        var favorites = new SpotifyFavoriteService();
-        var viewModel = new PlayerViewModel(media, favorites);
+        _taskbarHandle = taskbarHandle;
         DataContext = viewModel;
 
         SourceInitialized += OnSourceInitialized;
-        Loaded += async (_, _) =>
+        Loaded += (_, _) =>
         {
-            await viewModel.InitializeAsync();
+            Position();
             StartPositionMonitor();
         };
     }
@@ -37,17 +34,22 @@ public partial class MainWindow : Window
     private void StartPositionMonitor()
     {
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        timer.Tick += (_, _) =>
-        {
-            var hwnd = new WindowInteropHelper(this).Handle;
-            if (_positioner.IsExclusiveFullscreenLikely())
-                NativeMethods.HideWindow(hwnd);
-            else
-            {
-                _positioner.Position(hwnd);
-                NativeMethods.ShowWithoutActivation(hwnd);
-            }
-        };
+        timer.Tick += (_, _) => Position();
         timer.Start();
+    }
+
+    private void Position()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (_positioner.IsExclusiveFullscreenLikely(_taskbarHandle))
+            NativeMethods.HideWindow(hwnd);
+        else
+        {
+            _positioner.Position(hwnd, _taskbarHandle);
+            if (!NativeMethods.IsWindowVisible(hwnd))
+                NativeMethods.ShowWithoutActivation(hwnd);
+            NativeMethods.ReassertTopmost(hwnd);
+            Opacity = 1;
+        }
     }
 }

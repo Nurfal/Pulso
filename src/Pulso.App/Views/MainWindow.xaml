@@ -3,12 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Pulso"
         Width="360"
-        Height="58"
+        Height="48"
         WindowStyle="None"
         ResizeMode="NoResize"
         AllowsTransparency="True"
         Background="Transparent"
+        Opacity="0"
         Topmost="True"
+        ShowActivated="False"
         ShowInTaskbar="False"
         Focusable="False">
     <Border Background="{StaticResource PulsoSurfaceBrush}"
@@ -22,7 +24,7 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <Border Width="42" Height="42" CornerRadius="8" Background="#303030" ClipToBounds="True">
+            <Border Width="36" Height="36" CornerRadius="8" Background="#303030" ClipToBounds="True">
                 <Grid>
                     <Image Source="{Binding Artwork}" Stretch="UniformToFill"/>
                 <TextBlock Text="♪" FontSize="19" Foreground="{StaticResource PulsoMutedBrush}"
