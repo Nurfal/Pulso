@@ -19,4 +19,4 @@ El reproductor tendrá 3 estados diferenciados.
 - **Habilitado en reproducción**: Todos los botones habilitados y en funcionamiento, se escucha música.
 
 ##### Diseño inicial con Figma
-![alt text](image.png)
+![alt text](Photos/image.png)
