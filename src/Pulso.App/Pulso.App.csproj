@@ -12,4 +12,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Pulso.Core\Pulso.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\Photos\icon.png"
+          Link="icon.png"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

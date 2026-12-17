@@ -46,8 +46,8 @@
                         ToolTip="Pausa/Reproducir" Content="{Binding PlayPauseGlyph}"/>
                 <Button Style="{StaticResource PlayerButtonStyle}" Command="{Binding NextCommand}"
                         ToolTip="Siguiente" Content="&#x25B6;|"/>
-                <Button Style="{StaticResource PlayerButtonStyle}" Command="{Binding FavoriteCommand}"
-                        ToolTip="Favoritos" Content="♥" Foreground="{StaticResource PulsoFavoriteBrush}"/>
+                <Button Style="{StaticResource FavoriteButtonStyle}" Command="{Binding FavoriteCommand}"
+                        ToolTip="Favoritos" Content="♥"/>
             </StackPanel>
         </Grid>
     </Border>

@@ -30,9 +30,12 @@ Estados:
 
 ## Spotify Favoritos
 
-El favorito debe autenticarse mediante Spotify OAuth 2.0 Authorization Code con PKCE.
+El favorito se autentica mediante Spotify OAuth 2.0 Authorization Code con PKCE.
 
-- Redirect local recomendado: `http://127.0.0.1:<puerto>/callback`
+- Redirect local: `http://127.0.0.1:47832/callback`
 - Scopes: `user-library-read` y `user-library-modify`
-- El servicio base mantiene el boton neutro y deshabilitado mientras no haya token.
+- El boton inicia el navegador la primera vez que se pulsa.
+- El refresh token se protege con DPAPI.
+- Los access tokens se renuevan automaticamente.
+- El Track ID se obtiene del metadato SMTC o mediante Spotify Search.
 - Nunca guardar el secreto de cliente en el repositorio. En modo Desktop no debe usarse un `client secret`.

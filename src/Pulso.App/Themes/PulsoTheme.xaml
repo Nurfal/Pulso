@@ -32,4 +32,15 @@
             </Trigger>
         </Style.Triggers>
     </Style>
+
+    <Style x:Key="FavoriteButtonStyle"
+           TargetType="Button"
+           BasedOn="{StaticResource PlayerButtonStyle}">
+        <Setter Property="Foreground" Value="{StaticResource PulsoMutedBrush}"/>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsFavorite}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource PulsoFavoriteBrush}"/>
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
 </ResourceDictionary>

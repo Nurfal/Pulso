@@ -19,6 +19,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
     private string _artist = "Spotify";
     private bool _isFavorite;
     private BitmapImage? _artwork;
+    private TrackInfo? _currentTrack;
+    private int _trackGeneration;
 
     public PlayerViewModel(IMediaSessionService media, ISpotifyFavoriteService favorites)
     {
@@ -26,6 +28,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         _favorites = favorites;
         _media.TrackChanged += (_, track) =>
         {
+            var generation = ++_trackGeneration;
+            _currentTrack = IsUsableTrack(track) ? track : null;
             System.Windows.Application.Current.Dispatcher.Invoke(() =>
             {
                 Title = track?.Title ?? "Sin reproducción";
@@ -35,17 +39,38 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
                     : null;
                 IsFavorite = false;
             });
+            if (IsUsableTrack(track))
+                _ = RefreshFavoriteAsync(track!, generation);
         };
         _media.StateChanged += (_, state) =>
         {
-            System.Windows.Application.Current.Dispatcher.Invoke(() => State = state);
+            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            {
+                State = state;
+                if (state == PlayerState.Disabled)
+                {
+                    ++_trackGeneration;
+                    ResetToDisabledTrack();
+                }
+            });
         };
 
-        PlayPauseCommand = new RelayCommand(_media.PlayPauseAsync, () => State != PlayerState.Disabled);
-        PreviousCommand = new RelayCommand(_media.PreviousAsync, () => State != PlayerState.Disabled);
-        NextCommand = new RelayCommand(_media.NextAsync, () => State != PlayerState.Disabled);
-        FavoriteCommand = new RelayCommand(ToggleFavoriteAsync, () =>
-            State != PlayerState.Disabled && _favorites.IsAuthenticated);
+        PlayPauseCommand = new RelayCommand(
+            _media.PlayPauseAsync,
+            () => State != PlayerState.Disabled,
+            ShowError);
+        PreviousCommand = new RelayCommand(
+            _media.PreviousAsync,
+            () => State != PlayerState.Disabled,
+            ShowError);
+        NextCommand = new RelayCommand(
+            _media.NextAsync,
+            () => State != PlayerState.Disabled,
+            ShowError);
+        FavoriteCommand = new RelayCommand(
+            ToggleFavoriteAsync,
+            () => State != PlayerState.Disabled,
+            ShowError);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -85,9 +110,53 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
 
     private async Task ToggleFavoriteAsync()
     {
-        var track = new TrackInfo { Title = Title, Artist = Artist };
-        IsFavorite = await _favorites.ToggleFavoriteAsync(track);
+        if (_currentTrack is null) return;
+        if (!_favorites.IsAuthenticated)
+            await _favorites.AuthenticateAsync();
+        IsFavorite = await _favorites.ToggleFavoriteAsync(_currentTrack);
     }
+
+    private async Task RefreshFavoriteAsync(TrackInfo track, int generation)
+    {
+        try
+        {
+            if (!_favorites.IsAuthenticated) return;
+            var isFavorite = await _favorites.IsFavoriteAsync(track);
+            if (generation != _trackGeneration) return;
+            IsFavorite = isFavorite;
+        }
+        catch (Exception exception)
+        {
+            if (generation != _trackGeneration) return;
+            ShowError(exception);
+        }
+    }
+
+    private void ResetToDisabledTrack()
+    {
+        _currentTrack = null;
+        Title = "Sin reproducción";
+        Artist = "Spotify";
+        Artwork = null;
+        IsFavorite = false;
+    }
+
+    private static void ShowError(Exception exception)
+    {
+        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            System.Windows.MessageBox.Show(
+                exception.Message,
+                "Pulso",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Error));
+    }
+
+    private static bool IsUsableTrack(TrackInfo? track)
+        => track is not null &&
+           !string.IsNullOrWhiteSpace(track.Title) &&
+           !string.Equals(track.Title, "Sin título", StringComparison.OrdinalIgnoreCase) &&
+           !string.IsNullOrWhiteSpace(track.Artist) &&
+           !string.Equals(track.Artist, "Spotify", StringComparison.OrdinalIgnoreCase);
 
     private static BitmapImage CreateArtwork(byte[] bytes)
     {

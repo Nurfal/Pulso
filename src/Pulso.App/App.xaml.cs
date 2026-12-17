@@ -1,4 +1,6 @@
 using System.Windows;
+using System.IO;
+using System.Drawing;
 using Forms = System.Windows.Forms;
 using Pulso.App.Native;
 using Pulso.App.ViewModels;
@@ -10,10 +12,12 @@ namespace Pulso.App;
 
 public partial class App : System.Windows.Application
 {
+    private const string SpotifyClientId = "b1556e5378f74aa5ad3921334d9351a6";
     private readonly List<MainWindow> _windows = [];
     private SmtcMediaSessionService? _media;
     private Forms.NotifyIcon? _notifyIcon;
     private Forms.ContextMenuStrip? _contextMenu;
+    private Icon? _trayIcon;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -28,7 +32,9 @@ public partial class App : System.Windows.Application
         }
 
         _media = new SmtcMediaSessionService();
-        var viewModel = new PlayerViewModel(_media, new SpotifyFavoriteService());
+        var viewModel = new PlayerViewModel(
+            _media,
+            new SpotifyFavoriteService(SpotifyClientId));
 
         foreach (var taskbar in taskbars)
         {
@@ -46,6 +52,7 @@ public partial class App : System.Windows.Application
         _media?.Dispose();
         _notifyIcon?.Dispose();
         _contextMenu?.Dispose();
+        _trayIcon?.Dispose();
         base.OnExit(e);
     }
 
@@ -57,12 +64,21 @@ public partial class App : System.Windows.Application
         _contextMenu = new Forms.ContextMenuStrip();
         _contextMenu.Items.Add(exitItem);
 
+        _trayIcon = CreateTrayIconFromPng();
         _notifyIcon = new Forms.NotifyIcon
         {
-            Icon = System.Drawing.SystemIcons.WinLogo,
+            Icon = _trayIcon,
             Text = "Pulso",
             Visible = true,
             ContextMenuStrip = _contextMenu
         };
+    }
+
+    private static Icon CreateTrayIconFromPng()
+    {
+        var iconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "icon.png");
+        using var source = new Bitmap(iconPath);
+        using var resized = new Bitmap(source, new System.Drawing.Size(32, 32));
+        return Icon.FromHandle(resized.GetHicon());
     }
 }
