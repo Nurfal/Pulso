@@ -4,9 +4,12 @@ using System.Windows.Input;
 using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using Pulso.Core.Audio;
 using Pulso.Core.Media;
 using Pulso.Core.Models;
 using Pulso.Core.Spotify;
+using Pulso.Core.Logging;
 
 namespace Pulso.App.ViewModels;
 
@@ -14,18 +17,47 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
 {
     private readonly IMediaSessionService _media;
     private readonly ISpotifyFavoriteService _favorites;
+    private readonly ISpotifyVolumeService _volumeService;
+    private readonly ILoggingService _logger;
+    private readonly DispatcherTimer _volumeTimer =
+        new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer _volumeWriteTimer =
+        new() { Interval = TimeSpan.FromMilliseconds(250) };
+    private readonly SemaphoreSlim _volumeWriteGate = new(1, 1);
     private PlayerState _state = PlayerState.Disabled;
     private string _title = "Sin reproducción";
     private string _artist = "Spotify";
     private bool _isFavorite;
+    private float _volume;
+    private bool _isVolumeAvailable;
+    private bool _isUpdatingVolume;
+    private float? _pendingVolume;
+    private DateTimeOffset _lastVolumeWriteUtc;
     private BitmapImage? _artwork;
     private TrackInfo? _currentTrack;
     private int _trackGeneration;
 
-    public PlayerViewModel(IMediaSessionService media, ISpotifyFavoriteService favorites)
+    public PlayerViewModel(
+        IMediaSessionService media,
+        ISpotifyFavoriteService favorites,
+        ISpotifyVolumeService volumeService,
+        ILoggingService logger)
     {
         _media = media;
         _favorites = favorites;
+        _volumeService = volumeService;
+        _logger = logger;
+        _volumeTimer.Tick += (_, _) => _ = RefreshVolumeAsync();
+        _volumeWriteTimer.Tick += (_, _) =>
+        {
+            _volumeWriteTimer.Stop();
+            if (!_pendingVolume.HasValue)
+                return;
+
+            var volume = _pendingVolume.Value;
+            _pendingVolume = null;
+            _ = SetVolumeAsync(volume);
+        };
         _media.TrackChanged += (_, track) =>
         {
             var generation = ++_trackGeneration;
@@ -38,6 +70,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
                     ? CreateArtwork(bytes)
                     : null;
                 IsFavorite = false;
+                RaiseCommandChanges();
             });
             if (IsUsableTrack(track))
                 _ = RefreshFavoriteAsync(track!, generation);
@@ -58,19 +91,19 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         PlayPauseCommand = new RelayCommand(
             _media.PlayPauseAsync,
             () => State != PlayerState.Disabled,
-            ShowError);
+            LogError);
         PreviousCommand = new RelayCommand(
             _media.PreviousAsync,
             () => State != PlayerState.Disabled,
-            ShowError);
+            LogError);
         NextCommand = new RelayCommand(
             _media.NextAsync,
             () => State != PlayerState.Disabled,
-            ShowError);
+            LogError);
         FavoriteCommand = new RelayCommand(
             ToggleFavoriteAsync,
-            () => State != PlayerState.Disabled,
-            ShowError);
+            () => State != PlayerState.Disabled && _currentTrack is not null,
+            LogError);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -99,6 +132,24 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
     public bool IsPlaying => State == PlayerState.Playing;
     public string PlayPauseGlyph => State == PlayerState.Playing ? "Ⅱ" : "▶";
     public BitmapImage? Artwork { get => _artwork; private set => SetProperty(ref _artwork, value); }
+    public bool IsVolumeAvailable
+    {
+        get => _isVolumeAvailable;
+        private set => SetProperty(ref _isVolumeAvailable, value);
+    }
+
+    public float Volume
+    {
+        get => _volume;
+        set
+        {
+            if (!SetProperty(ref _volume, value) || _isUpdatingVolume)
+                return;
+            _pendingVolume = value;
+            _volumeWriteTimer.Stop();
+            _volumeWriteTimer.Start();
+        }
+    }
 
     public ICommand PlayPauseCommand { get; }
     public ICommand PreviousCommand { get; }
@@ -106,14 +157,25 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
     public ICommand FavoriteCommand { get; }
 
     public async Task InitializeAsync()
-        => await _media.StartAsync();
+    {
+        await _media.StartAsync();
+        await RefreshVolumeAsync();
+        _volumeTimer.Start();
+    }
 
     private async Task ToggleFavoriteAsync()
     {
         if (_currentTrack is null) return;
         if (!_favorites.IsAuthenticated)
             await _favorites.AuthenticateAsync();
-        IsFavorite = await _favorites.ToggleFavoriteAsync(_currentTrack);
+        try
+        {
+            IsFavorite = await _favorites.ToggleFavoriteAsync(_currentTrack);
+        }
+        catch (Exception exception)
+        {
+            LogError(exception);
+        }
     }
 
     private async Task RefreshFavoriteAsync(TrackInfo track, int generation)
@@ -128,7 +190,48 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         catch (Exception exception)
         {
             if (generation != _trackGeneration) return;
-            ShowError(exception);
+            LogError(exception);
+        }
+    }
+
+    private async Task RefreshVolumeAsync()
+    {
+        if (_pendingVolume.HasValue ||
+            DateTimeOffset.UtcNow - _lastVolumeWriteUtc < TimeSpan.FromSeconds(2))
+            return;
+
+        try
+        {
+            var state = await _volumeService.GetVolumeAsync();
+            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            {
+                _isUpdatingVolume = true;
+                Volume = state.Volume;
+                IsVolumeAvailable = state.IsAvailable;
+                _isUpdatingVolume = false;
+            });
+        }
+        catch (Exception exception)
+        {
+            LogError(exception);
+        }
+    }
+
+    private async Task SetVolumeAsync(float volume)
+    {
+        await _volumeWriteGate.WaitAsync();
+        try
+        {
+            await _volumeService.SetVolumeAsync(volume);
+            _lastVolumeWriteUtc = DateTimeOffset.UtcNow;
+        }
+        catch (Exception exception)
+        {
+            LogError(exception);
+        }
+        finally
+        {
+            _volumeWriteGate.Release();
         }
     }
 
@@ -141,22 +244,11 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         IsFavorite = false;
     }
 
-    private static void ShowError(Exception exception)
-    {
-        System.Windows.Application.Current.Dispatcher.Invoke(() =>
-            System.Windows.MessageBox.Show(
-                exception.Message,
-                "Pulso",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error));
-    }
+    private void LogError(Exception exception)
+        => _logger.LogError("Pulso operation failed.", exception);
 
     private static bool IsUsableTrack(TrackInfo? track)
-        => track is not null &&
-           !string.IsNullOrWhiteSpace(track.Title) &&
-           !string.Equals(track.Title, "Sin título", StringComparison.OrdinalIgnoreCase) &&
-           !string.IsNullOrWhiteSpace(track.Artist) &&
-           !string.Equals(track.Artist, "Spotify", StringComparison.OrdinalIgnoreCase);
+        => track.IsResolvable();
 
     private static BitmapImage CreateArtwork(byte[] bytes)
     {

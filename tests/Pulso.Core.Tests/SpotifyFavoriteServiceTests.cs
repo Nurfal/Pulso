@@ -1,4 +1,5 @@
 using Pulso.Core.Models;
+using Pulso.Core.Logging;
 using Pulso.Core.Spotify;
 using Xunit;
 
@@ -43,8 +44,31 @@ public class SpotifyFavoriteServiceTests
         Assert.Contains("spotify%3Atrack%3Atrack-id", handler.LastRequestUri);
     }
 
-    private static SpotifyFavoriteService CreateService(StubHandler handler)
-        => new(new StubOAuthService(), new HttpClient(handler));
+    [Fact]
+    public async Task InvalidDjTransitionReturnsNeutralWithoutHttp()
+    {
+        var handler = new StubHandler();
+        var logger = new StubLogger();
+        var oauth = new StubOAuthService();
+        var service = CreateService(handler, logger, oauth);
+
+        var result = await service.IsFavoriteAsync(new TrackInfo
+        {
+            Title = "A continuación",
+            Artist = "DJ Fabi"
+        });
+
+        Assert.False(result);
+        Assert.Equal(0, handler.RequestCount);
+        Assert.Equal(0, oauth.EnsureCount);
+        Assert.Contains("not resolvable", logger.LastWarning);
+    }
+
+    private static SpotifyFavoriteService CreateService(
+        StubHandler handler,
+        ILoggingService? logger = null,
+        StubOAuthService? oauth = null)
+        => new(oauth ?? new StubOAuthService(), new HttpClient(handler), logger);
 
     private static TrackInfo CreateTrack()
         => new()
@@ -56,12 +80,16 @@ public class SpotifyFavoriteServiceTests
 
     private sealed class StubOAuthService : ISpotifyOAuthService
     {
+        public int EnsureCount { get; private set; }
         public bool IsAuthenticated => true;
         public Task AuthenticateAsync(CancellationToken cancellationToken = default)
             => Task.CompletedTask;
         public Task<string> EnsureAccessTokenAsync(
             CancellationToken cancellationToken = default)
-            => Task.FromResult("access-token");
+        {
+            EnsureCount++;
+            return Task.FromResult("access-token");
+        }
     }
 
     private sealed class StubHandler(params HttpResponseMessage[] responses)
@@ -73,16 +101,26 @@ public class SpotifyFavoriteServiceTests
         public HttpMethod? LastRequestMethod { get; private set; }
         public string? RequestUri { get; private set; }
         public string? LastRequestUri { get; private set; }
+        public int RequestCount { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
+            RequestCount++;
             RequestMethod ??= request.Method;
             LastRequestMethod = request.Method;
             RequestUri ??= request.RequestUri?.AbsoluteUri;
             LastRequestUri = request.RequestUri?.AbsoluteUri;
             return Task.FromResult(_responses.Dequeue());
         }
+    }
+
+    private sealed class StubLogger : ILoggingService
+    {
+        public string? LastWarning { get; private set; }
+        public void LogInformation(string message) { }
+        public void LogWarning(string message) => LastWarning = message;
+        public void LogError(string message, Exception? exception = null) { }
     }
 }

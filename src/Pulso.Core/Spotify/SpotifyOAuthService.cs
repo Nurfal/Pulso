@@ -9,6 +9,13 @@ public sealed class SpotifyOAuthService : ISpotifyOAuthService
     private const string TokenEndpoint = "https://accounts.spotify.com/api/token";
     private static readonly Uri CallbackUri =
         new("http://127.0.0.1:47832/callback");
+    private static readonly string[] RequiredScopes =
+    [
+        "user-library-read",
+        "user-library-modify",
+        "user-read-playback-state",
+        "user-modify-playback-state"
+    ];
 
     private readonly string _clientId;
     private readonly HttpClient _httpClient;
@@ -45,20 +52,30 @@ public sealed class SpotifyOAuthService : ISpotifyOAuthService
 
     public bool IsAuthenticated =>
         _token is not null &&
+        HasRequiredScopes(_token) &&
         (!string.IsNullOrWhiteSpace(_token.AccessToken) ||
          !string.IsNullOrWhiteSpace(_token.RefreshToken));
 
     public async Task AuthenticateAsync(CancellationToken cancellationToken = default)
     {
         if (_token is not null &&
+            HasRequiredScopes(_token) &&
             _token.ExpiresAtUtc > DateTimeOffset.UtcNow &&
             !string.IsNullOrWhiteSpace(_token.AccessToken))
             return;
 
-        if (_token is not null && !string.IsNullOrWhiteSpace(_token.RefreshToken))
+        if (_token is not null &&
+            HasRequiredScopes(_token) &&
+            !string.IsNullOrWhiteSpace(_token.RefreshToken))
         {
             await RefreshAsync(_token.RefreshToken, cancellationToken);
             return;
+        }
+
+        if (_token is not null)
+        {
+            _tokenStore.Clear();
+            _token = null;
         }
 
         var pkce = SpotifyPkce.Generate();
@@ -94,11 +111,14 @@ public sealed class SpotifyOAuthService : ISpotifyOAuthService
         CancellationToken cancellationToken = default)
     {
         if (_token is not null &&
+            HasRequiredScopes(_token) &&
             _token.ExpiresAtUtc > DateTimeOffset.UtcNow &&
             !string.IsNullOrWhiteSpace(_token.AccessToken))
             return _token.AccessToken;
 
-        if (_token is not null && !string.IsNullOrWhiteSpace(_token.RefreshToken))
+        if (_token is not null &&
+            HasRequiredScopes(_token) &&
+            !string.IsNullOrWhiteSpace(_token.RefreshToken))
         {
             await RefreshAsync(_token.RefreshToken, cancellationToken);
             return _token!.AccessToken;
@@ -172,16 +192,26 @@ public sealed class SpotifyOAuthService : ISpotifyOAuthService
             throw new InvalidOperationException("Spotify returned no refresh token.");
 
         var expiresIn = root.GetProperty("expires_in").GetInt32();
+        var grantedScopes = root.TryGetProperty("scope", out var scope)
+            ? scope.GetString()?.Split(
+                ' ',
+                StringSplitOptions.RemoveEmptyEntries |
+                StringSplitOptions.TrimEntries)
+            : _token?.GrantedScopes;
+
         _token = new SpotifyTokenData(
             accessToken,
             refreshToken,
-            DateTimeOffset.UtcNow.AddSeconds(expiresIn));
+            DateTimeOffset.UtcNow.AddSeconds(expiresIn))
+        {
+            GrantedScopes = grantedScopes ?? []
+        };
         _tokenStore.Save(_token);
     }
 
     private Uri BuildAuthorizationUri(SpotifyPkce pkce)
     {
-        var scope = "user-library-read user-library-modify";
+        var scope = string.Join(' ', RequiredScopes);
         var query =
             $"client_id={Uri.EscapeDataString(_clientId)}" +
             "&response_type=code" +
@@ -205,6 +235,13 @@ public sealed class SpotifyOAuthService : ISpotifyOAuthService
             result[Uri.UnescapeDataString(key)] = Uri.UnescapeDataString(value);
         }
         return result;
+    }
+
+    private static bool HasRequiredScopes(SpotifyTokenData token)
+    {
+        var grantedScopes = token.GrantedScopes
+            .ToHashSet(StringComparer.Ordinal);
+        return RequiredScopes.All(grantedScopes.Contains);
     }
 
     private static Task OpenBrowserAsync(Uri uri, CancellationToken cancellationToken)

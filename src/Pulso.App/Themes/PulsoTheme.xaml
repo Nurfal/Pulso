@@ -43,4 +43,14 @@
             </DataTrigger>
         </Style.Triggers>
     </Style>
+
+    <Style x:Key="VolumeSliderStyle" TargetType="Slider">
+        <Setter Property="Minimum" Value="0"/>
+        <Setter Property="Maximum" Value="100"/>
+        <Setter Property="TickFrequency" Value="1"/>
+        <Setter Property="IsSnapToTickEnabled" Value="True"/>
+        <Setter Property="SmallChange" Value="1"/>
+        <Setter Property="LargeChange" Value="10"/>
+        <Setter Property="Focusable" Value="False"/>
+    </Style>
 </ResourceDictionary>

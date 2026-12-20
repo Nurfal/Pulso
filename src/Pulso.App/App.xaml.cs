@@ -1,5 +1,5 @@
 using System.Windows;
-using System.IO;
+using System.Net.Http;
 using System.Drawing;
 using Forms = System.Windows.Forms;
 using Pulso.App.Native;
@@ -7,6 +7,8 @@ using Pulso.App.ViewModels;
 using Pulso.App.Views;
 using Pulso.Core.Media;
 using Pulso.Core.Spotify;
+using Pulso.Core.Logging;
+using Pulso.Core.Audio;
 
 namespace Pulso.App;
 
@@ -32,9 +34,15 @@ public partial class App : System.Windows.Application
         }
 
         _media = new SmtcMediaSessionService();
+        var logger = new FileLoggingService();
+        var oauth = new SpotifyOAuthService(SpotifyClientId);
+        var spotifyHttpClient = new HttpClient();
         var viewModel = new PlayerViewModel(
             _media,
-            new SpotifyFavoriteService(SpotifyClientId));
+            new SpotifyFavoriteService(oauth, spotifyHttpClient, logger),
+            new SpotifyVolumeService(
+                new SpotifyWebApiVolumeProvider(oauth, spotifyHttpClient)),
+            logger);
 
         foreach (var taskbar in taskbars)
         {
@@ -64,7 +72,7 @@ public partial class App : System.Windows.Application
         _contextMenu = new Forms.ContextMenuStrip();
         _contextMenu.Items.Add(exitItem);
 
-        _trayIcon = CreateTrayIconFromPng();
+        _trayIcon = CreateTrayIconFromIco();
         _notifyIcon = new Forms.NotifyIcon
         {
             Icon = _trayIcon,
@@ -74,11 +82,12 @@ public partial class App : System.Windows.Application
         };
     }
 
-    private static Icon CreateTrayIconFromPng()
+    private static Icon CreateTrayIconFromIco()
     {
-        var iconPath = System.IO.Path.Combine(AppContext.BaseDirectory, "icon.png");
-        using var source = new Bitmap(iconPath);
-        using var resized = new Bitmap(source, new System.Drawing.Size(32, 32));
-        return Icon.FromHandle(resized.GetHicon());
+        using var stream = typeof(App).Assembly
+            .GetManifestResourceStream("Pulso.icon.ico")
+            ?? throw new InvalidOperationException(
+                "The embedded Pulso icon resource was not found.");
+        return new Icon(stream);
     }
 }

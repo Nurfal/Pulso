@@ -2,17 +2,18 @@ namespace Pulso.App.Native;
 
 public sealed class TaskbarPositioner
 {
-    private const int Width = 360;
+    private const int Width = 430;
     private const int Height = 48;
     private const int SecondaryClockWidth = 120;
     private const nint HwndTopmost = -1;
     private const uint SwpNoactivate = 0x0010;
-    private const uint SwpShowwindow = 0x0040;
+    private const uint SwpNosendchanging = 0x0400;
+    private TaskbarLayout? _lastLayout;
 
-    public void Position(nint windowHandle, nint taskbarHandle)
+    public bool Position(nint windowHandle, nint taskbarHandle)
     {
         if (!NativeMethods.GetWindowRect(taskbarHandle, out var taskbarRect))
-            return;
+            return false;
 
         var x = taskbarRect.Right - Width - 8;
         var primaryTaskbar = NativeMethods.FindWindowW("Shell_TrayWnd", null);
@@ -28,10 +29,18 @@ public sealed class TaskbarPositioner
         }
 
         var y = taskbarRect.Top + (taskbarRect.Bottom - taskbarRect.Top - Height) / 2;
+        var layout = new TaskbarLayout(x, y, Width, Height);
+        if (_lastLayout == layout)
+            return false;
+
         NativeMethods.SetWindowPos(windowHandle, HwndTopmost, x, y, Width, Height,
-            SwpNoactivate | SwpShowwindow);
+            SwpNoactivate | SwpNosendchanging);
+        _lastLayout = layout;
+        return true;
     }
 
     public bool IsExclusiveFullscreenLikely(nint taskbarHandle)
         => NativeMethods.IsFullscreenAppOnMonitor(taskbarHandle);
+
+    private sealed record TaskbarLayout(int X, int Y, int Width, int Height);
 }

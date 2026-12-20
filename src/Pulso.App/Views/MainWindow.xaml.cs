@@ -42,13 +42,17 @@ public partial class MainWindow : Window
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         if (_positioner.IsExclusiveFullscreenLikely(_taskbarHandle))
-            NativeMethods.HideWindow(hwnd);
+        {
+            Visibility = Visibility.Visible;
+            Opacity = 0;
+        }
         else
         {
-            _positioner.Position(hwnd, _taskbarHandle);
-            if (!NativeMethods.IsWindowVisible(hwnd))
-                NativeMethods.ShowWithoutActivation(hwnd);
-            NativeMethods.ReassertTopmost(hwnd);
+            var layoutChanged = _positioner.Position(hwnd, _taskbarHandle);
+            Visibility = Visibility.Visible;
+            if (layoutChanged ||
+                !NativeMethods.IsWindowAboveTaskbar(hwnd, _taskbarHandle))
+                NativeMethods.ReassertTopmost(hwnd);
             Opacity = 1;
         }
     }

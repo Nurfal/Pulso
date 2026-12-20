@@ -1,4 +1,5 @@
 using Pulso.Core.Models;
+using Pulso.Core.Logging;
 using System.Text.Json;
 
 namespace Pulso.Core.Spotify;
@@ -7,20 +8,32 @@ public sealed class SpotifyFavoriteService : ISpotifyFavoriteService
 {
     private readonly ISpotifyOAuthService _oauth;
     private readonly HttpClient _httpClient;
+    private readonly ILoggingService _logger;
+    private readonly SpotifyTrackIdCache _trackIdCache;
 
-    public SpotifyFavoriteService(string clientId)
-        : this(new SpotifyOAuthService(clientId), new HttpClient())
+    public SpotifyFavoriteService(
+        string clientId,
+        ILoggingService? logger = null)
+        : this(
+            new SpotifyOAuthService(clientId),
+            new HttpClient(),
+            logger ?? new FileLoggingService(),
+            new SpotifyTrackIdCache())
     {
     }
 
     public SpotifyFavoriteService(
         ISpotifyOAuthService oauth,
-        HttpClient httpClient)
+        HttpClient httpClient,
+        ILoggingService? logger = null,
+        SpotifyTrackIdCache? trackIdCache = null)
     {
         ArgumentNullException.ThrowIfNull(oauth);
         ArgumentNullException.ThrowIfNull(httpClient);
         _oauth = oauth;
         _httpClient = httpClient;
+        _logger = logger ?? new FileLoggingService();
+        _trackIdCache = trackIdCache ?? new SpotifyTrackIdCache();
     }
 
     public bool IsAuthenticated => _oauth.IsAuthenticated;
@@ -33,8 +46,19 @@ public sealed class SpotifyFavoriteService : ISpotifyFavoriteService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(track);
+        if (!track.IsResolvable())
+        {
+            _logger.LogWarning(
+                $"Spotify track is not resolvable: {track.Artist} - {track.Title}");
+            return false;
+        }
+
         var accessToken = await _oauth.EnsureAccessTokenAsync(cancellationToken);
-        var trackId = await ResolveTrackIdAsync(track, accessToken, cancellationToken);
+        var trackId = await ResolveTrackIdOrFallbackAsync(
+            track,
+            accessToken,
+            cancellationToken);
+        if (trackId is null) return false;
         var trackUri = $"spotify:track:{trackId}";
         using var request = CreateRequest(
             HttpMethod.Get,
@@ -55,8 +79,19 @@ public sealed class SpotifyFavoriteService : ISpotifyFavoriteService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(track);
+        if (!track.IsResolvable())
+        {
+            _logger.LogWarning(
+                $"Spotify track is not resolvable: {track.Artist} - {track.Title}");
+            return false;
+        }
+
         var accessToken = await _oauth.EnsureAccessTokenAsync(cancellationToken);
-        var trackId = await ResolveTrackIdAsync(track, accessToken, cancellationToken);
+        var trackId = await ResolveTrackIdOrFallbackAsync(
+            track,
+            accessToken,
+            cancellationToken);
+        if (trackId is null) return false;
         var trackUri = $"spotify:track:{trackId}";
         var isFavorite = await IsFavoriteWithTokenAsync(
             trackUri,
@@ -95,13 +130,40 @@ public sealed class SpotifyFavoriteService : ISpotifyFavoriteService
         return values.GetArrayLength() > 0 && values[0].GetBoolean();
     }
 
+    private async Task<string?> ResolveTrackIdOrFallbackAsync(
+        TrackInfo track,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await ResolveTrackIdAsync(track, accessToken, cancellationToken);
+        }
+        catch (SpotifyTrackResolutionException exception)
+        {
+            _logger.LogWarning(exception.Message);
+            return null;
+        }
+    }
+
     private async Task<string> ResolveTrackIdAsync(
         TrackInfo track,
         string accessToken,
         CancellationToken cancellationToken)
     {
+        if (!track.IsResolvable())
+            throw new SpotifyTrackResolutionException(
+                $"Spotify track is not resolvable: {track.Artist} - {track.Title}");
+
         if (!string.IsNullOrWhiteSpace(track.SpotifyTrackId))
+        {
+            _trackIdCache.Store(track.GetCacheKey(), track.SpotifyTrackId);
             return track.SpotifyTrackId;
+        }
+
+        var cacheKey = track.GetCacheKey();
+        if (_trackIdCache.TryGet(cacheKey, out var cachedTrackId))
+            return cachedTrackId;
 
         var query = $"track:\"{track.Title}\" artist:\"{track.Artist}\"";
         var url =
@@ -133,11 +195,14 @@ public sealed class SpotifyFavoriteService : ISpotifyFavoriteService
             {
                 var id = item.GetProperty("id").GetString();
                 if (!string.IsNullOrWhiteSpace(id))
+                {
+                    _trackIdCache.Store(cacheKey, id);
                     return id;
+                }
             }
         }
 
-        throw new InvalidOperationException(
+        throw new SpotifyTrackResolutionException(
             $"Could not resolve the Spotify track: {track.Artist} - {track.Title}");
     }
 

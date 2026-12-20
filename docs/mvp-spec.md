@@ -38,4 +38,6 @@ El favorito se autentica mediante Spotify OAuth 2.0 Authorization Code con PKCE.
 - El refresh token se protege con DPAPI.
 - Los access tokens se renuevan automaticamente.
 - El Track ID se obtiene del metadato SMTC o mediante Spotify Search.
+- El volumen se lee y modifica mediante Spotify Web API.
+- El control de volumen requiere Spotify Premium y un dispositivo activo.
 - Nunca guardar el secreto de cliente en el repositorio. En modo Desktop no debe usarse un `client secret`.

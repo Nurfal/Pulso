@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <AssemblyName>Pulso</AssemblyName>
+    <ApplicationIcon>..\..\Photos\icon.ico</ApplicationIcon>
     <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -13,8 +15,7 @@
     <ProjectReference Include="..\Pulso.Core\Pulso.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\..\Photos\icon.png"
-          Link="icon.png"
-          CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="..\..\Photos\icon.ico"
+                      LogicalName="Pulso.icon.ico" />
   </ItemGroup>
 </Project>

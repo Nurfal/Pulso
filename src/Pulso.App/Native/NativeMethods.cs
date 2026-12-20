@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Diagnostics;
+using System.ComponentModel;
 using System.Text;
 using Pulso.Core.Models;
 
@@ -18,7 +20,7 @@ internal static partial class NativeMethods
     private const uint SwpNomove = 0x0002;
     private const uint SwpNosize = 0x0001;
     private const uint SwpNoactivate = 0x0010;
-    private const uint SwpShowwindow = 0x0040;
+    private const uint GwHwndnext = 2;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct Rect
@@ -83,12 +85,18 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     public static partial nint GetForegroundWindow();
 
+    [LibraryImport("user32.dll")]
+    public static partial uint GetWindowThreadProcessId(nint hWnd, out uint processId);
+
     [LibraryImport("user32.dll", EntryPoint = "GetWindowLongW")]
     private static partial int GetWindowLong32(nint hWnd, int nIndex);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool SetWindowPos(nint hWnd, nint hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [LibraryImport("user32.dll")]
+    public static partial nint GetWindow(nint hWnd, uint uCmd);
 
     public delegate bool MonitorEnumProc(nint hMonitor, nint hdc, ref Rect rect, nint data);
     public delegate bool EnumWindowsProc(nint hWnd, nint lParam);
@@ -105,7 +113,20 @@ internal static partial class NativeMethods
     public static void ReassertTopmost(nint hwnd)
     {
         _ = SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0,
-            SwpNomove | SwpNosize | SwpNoactivate | SwpShowwindow);
+            SwpNomove | SwpNosize | SwpNoactivate);
+    }
+
+    public static bool IsWindowAboveTaskbar(nint windowHandle, nint taskbarHandle)
+    {
+        var next = GetWindow(windowHandle, GwHwndnext);
+        while (next != nint.Zero)
+        {
+            if (next == taskbarHandle)
+                return true;
+            next = GetWindow(next, GwHwndnext);
+        }
+
+        return false;
     }
 
     public static bool IsFullscreenAppOnMonitor(nint taskbarHandle)
@@ -121,8 +142,11 @@ internal static partial class NativeMethods
             var className = new StringBuilder(256);
             _ = GetClassName(hWnd, className, className.Capacity);
             var name = className.ToString();
-            if (name.StartsWith("HwndWrapper[Pulso.App", StringComparison.Ordinal) ||
+            if (name.StartsWith("HwndWrapper[Pulso", StringComparison.Ordinal) ||
                 name is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")
+                return true;
+
+            if (IsCaptureWindow(hWnd))
                 return true;
 
             if (MonitorFromWindow(hWnd, 2) != taskbarMonitor) return true;
@@ -144,6 +168,37 @@ internal static partial class NativeMethods
         }, nint.Zero);
 
         return found;
+    }
+
+    private static bool IsCaptureWindow(nint hWnd)
+    {
+        _ = GetWindowThreadProcessId(hWnd, out var processId);
+        if (processId == 0) return false;
+
+        try
+        {
+            using var process = Process.GetProcessById((int)processId);
+            var processName = process.ProcessName;
+            return processName is
+                "SnippingTool" or
+                "ScreenClippingHost" or
+                "ScreenSketch" or
+                "TextInputHost" or
+                "XboxGameBar" or
+                "GameBar";
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+        catch (Win32Exception)
+        {
+            return false;
+        }
     }
 
     public static bool GetMonitorRect(nint hMonitor, out Rect rect)
