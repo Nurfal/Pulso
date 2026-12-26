@@ -4,6 +4,19 @@ using System.Text.Json;
 
 namespace Pulso.Core.Spotify;
 
+/// <summary>
+/// Servicio encargado de consultar y alternar el estado de favorito de una pista
+/// en la biblioteca del usuario mediante la Web API de Spotify.
+/// </summary>
+/// <remarks>
+/// Se encarga de:
+/// <list type="bullet">
+///   <item>Resolver el ID de Spotify de la canción actual usando caché local (<see cref="SpotifyTrackIdCache"/>) o búsqueda en <c>/v1/search</c>.</item>
+///   <item>Consultar si la pista está guardada mediante <c>GET /v1/me/library/contains</c>.</item>
+///   <item>Añadir o eliminar la pista de favoritos mediante <c>PUT</c> / <c>DELETE /v1/me/library</c>.</item>
+///   <item>Registrar advertencias cuando una pista no es resoluble y detallar el cuerpo de error ante respuestas HTTP fallidas.</item>
+/// </list>
+/// </remarks>
 public sealed class SpotifyFavoriteService : ISpotifyFavoriteService
 {
     private readonly ISpotifyOAuthService _oauth;

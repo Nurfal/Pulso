@@ -1,5 +1,18 @@
 namespace Pulso.App.Native;
 
+/// <summary>
+/// Clase auxiliar utilizada por <see cref="Views.MainWindow"/> para calcular la posición
+/// del reproductor dentro de una barra de tareas y detectar pantalla completa.
+/// </summary>
+/// <remarks>
+/// Se encarga de:
+/// <list type="bullet">
+///   <item>Centrar verticalmente el overlay (430×48 px) dentro del rectángulo de la barra de tareas.</item>
+///   <item>Colocarlo a la izquierda del área de notificación (<c>TrayNotifyWnd</c>) en la barra principal o reservando espacio para el reloj en barras secundarias.</item>
+///   <item>Cachear el último layout aplicado (<c>_lastLayout</c>) para evitar llamadas innecesarias a <c>SetWindowPos</c>.</item>
+///   <item>Delegar en <see cref="NativeMethods.IsFullscreenAppOnMonitor"/> la detección de aplicaciones a pantalla completa.</item>
+/// </list>
+/// </remarks>
 public sealed class TaskbarPositioner
 {
     private const int Width = 430;

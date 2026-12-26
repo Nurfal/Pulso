@@ -4,6 +4,14 @@ using System.Text;
 
 namespace Pulso.Core.Spotify;
 
+/// <summary>
+/// Servidor TCP/HTTP local temporal utilizado durante el flujo OAuth para capturar
+/// la redirección (callback) de Spotify en <c>127.0.0.1</c>.
+/// </summary>
+/// <remarks>
+/// Espera una única petición <c>GET</c> con el código de autorización, devuelve una
+/// página HTML de confirmación al navegador y libera el puerto al finalizar.
+/// </remarks>
 internal sealed class SpotifyCallbackListener : IDisposable
 {
     private readonly TcpListener _listener;

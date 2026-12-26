@@ -1,5 +1,8 @@
 namespace Pulso.Core.Models;
 
+/// <summary>
+/// Representa los metadatos de la pista actual obtenida desde la sesión multimedia (SMTC).
+/// </summary>
 public sealed class TrackInfo
 {
     public string Title { get; init; } = "Sin reproducción";

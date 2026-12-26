@@ -6,6 +6,18 @@ using Pulso.App.ViewModels;
 
 namespace Pulso.App.Views;
 
+/// <summary>
+/// Ventana overlay que muestra el reproductor acoplado a una barra de tareas concreta.
+/// </summary>
+/// <remarks>
+/// Se encarga de:
+/// <list type="bullet">
+///   <item>Enlazar la vista con el <see cref="PlayerViewModel"/> compartido mediante <c>DataContext</c>.</item>
+///   <item>Aplicar los estilos nativos de ventana flotante (<c>WS_EX_TOOLWINDOW</c> y <c>WS_EX_NOACTIVATE</c>) al crearse el handle HWND.</item>
+///   <item>Monitorizar cada segundo la posición de su barra de tareas asociada y mantener la ventana por encima de ella.</item>
+///   <item>Ocultarse visualmente (<c>Opacity = 0</c>) cuando se detecta una aplicación a pantalla completa en ese monitor.</item>
+/// </list>
+/// </remarks>
 public partial class MainWindow : Window
 {
     private readonly TaskbarPositioner _positioner = new();

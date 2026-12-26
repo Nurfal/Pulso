@@ -20,10 +20,11 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
     private readonly ISpotifyVolumeService _volumeService;
     private readonly ILoggingService _logger;
     private readonly DispatcherTimer _volumeTimer =
-        new() { Interval = TimeSpan.FromSeconds(1) };
+        new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer _volumeWriteTimer =
-        new() { Interval = TimeSpan.FromMilliseconds(250) };
+        new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly SemaphoreSlim _volumeWriteGate = new(1, 1);
+    private readonly SemaphoreSlim _volumeRefreshGate = new(1, 1);
     private PlayerState _state = PlayerState.Disabled;
     private string _title = "Sin reproducción";
     private string _artist = "Spotify";
@@ -82,8 +83,13 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
                 State = state;
                 if (state == PlayerState.Disabled)
                 {
+                    _volumeTimer.Stop();
                     ++_trackGeneration;
                     ResetToDisabledTrack();
+                }
+                else if (!_volumeTimer.IsEnabled)
+                {
+                    _volumeTimer.Start();
                 }
             });
         };
@@ -197,7 +203,11 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
     private async Task RefreshVolumeAsync()
     {
         if (_pendingVolume.HasValue ||
+            State == PlayerState.Disabled ||
             DateTimeOffset.UtcNow - _lastVolumeWriteUtc < TimeSpan.FromSeconds(2))
+            return;
+
+        if (!await _volumeRefreshGate.WaitAsync(0))
             return;
 
         try
@@ -214,6 +224,10 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         catch (Exception exception)
         {
             LogError(exception);
+        }
+        finally
+        {
+            _volumeRefreshGate.Release();
         }
     }
 

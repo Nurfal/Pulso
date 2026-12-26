@@ -3,6 +3,10 @@ using Pulso.Core.Models;
 
 namespace Pulso.Core.Media;
 
+/// <summary>
+/// Utilidad de mapeo utilizada por <see cref="SmtcMediaSessionService"/> para filtrar
+/// sesiones de Spotify y convertir estados de Windows SMTC a <see cref="PlayerState"/>.
+/// </summary>
 public static class MediaSessionMapper
 {
     public static bool IsSpotifySession(string sourceAppUserModelId)

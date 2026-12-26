@@ -3,6 +3,18 @@ using Pulso.Core.Spotify;
 
 namespace Pulso.Core.Audio;
 
+/// <summary>
+/// Proveedor de volumen que realiza las peticiones HTTP a la Web API de Spotify
+/// para consultar y modificar el volumen del dispositivo activo.
+/// </summary>
+/// <remarks>
+/// Se encarga de:
+/// <list type="bullet">
+///   <item>Leer el volumen actual mediante <c>GET /v1/me/player</c> y devolverlo normalizado (0.0–1.0), o <c>null</c> si no hay sesión o dispositivo compatible.</item>
+///   <item>Establecer el volumen mediante <c>PUT /v1/me/player/volume</c> convirtiendo el valor normalizado a porcentaje entero (0–100).</item>
+///   <item>Adjuntar el token de acceso Bearer obtenido de <see cref="ISpotifyOAuthService"/> en cada petición.</item>
+/// </list>
+/// </remarks>
 public sealed class SpotifyWebApiVolumeProvider : ISpotifyVolumeSessionProvider
 {
     private readonly ISpotifyOAuthService _oauth;

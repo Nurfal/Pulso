@@ -3,6 +3,13 @@ using System.Text;
 
 namespace Pulso.Core.Spotify;
 
+/// <summary>
+/// Modelo criptográfico inmutable que genera los parámetros PKCE (<c>Verifier</c>,
+/// <c>Challenge</c> y <c>State</c>) para proteger el flujo OAuth 2.0 de Spotify.
+/// </summary>
+/// <param name="Verifier">Secreto aleatorio en Base64URL utilizado al intercambiar el código de autorización por el token.</param>
+/// <param name="Challenge">Hash SHA-256 en Base64URL del verificador, enviado al iniciar la autorización.</param>
+/// <param name="State">Token aleatorio para validar la integridad del callback y prevenir ataques CSRF.</param>
 public sealed record SpotifyPkce(string Verifier, string Challenge, string State)
 {
     public static SpotifyPkce Generate()

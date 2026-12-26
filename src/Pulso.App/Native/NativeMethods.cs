@@ -6,6 +6,19 @@ using Pulso.Core.Models;
 
 namespace Pulso.App.Native;
 
+/// <summary>
+/// Proporciona acceso a funciones nativas de Windows (user32.dll) necesarias para que
+/// Pulso funcione como un overlay integrado en la barra de tareas.
+/// </summary>
+/// <remarks>
+/// Incluye utilidades para:
+/// <list type="bullet">
+///   <item>Aplicar estilos de ventana flotante (ocultar de Alt+Tab, no robar foco y mantenerse encima).</item>
+///   <item>Localizar las barras de tareas (principal y secundarias) y comprobar el orden Z frente a ellas.</item>
+///   <item>Enumerar monitores y obtener sus dimensiones y área de trabajo.</item>
+///   <item>Detectar aplicaciones a pantalla completa en el mismo monitor (ignorando herramientas de captura y overlays del sistema).</item>
+/// </list>
+/// </remarks>
 internal static partial class NativeMethods
 {
     private const int GwlExStyle = -20;

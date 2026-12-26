@@ -4,6 +4,19 @@ using Windows.Storage.Streams;
 
 namespace Pulso.Core.Media;
 
+/// <summary>
+/// Implementación de <see cref="IMediaSessionService"/> basada en Windows SMTC
+/// (Global System Media Transport Controls) para leer metadatos y controlar Spotify localmente.
+/// </summary>
+/// <remarks>
+/// Se encarga de:
+/// <list type="bullet">
+///   <item>Detectar y suscribirse automáticamente a la sesión activa de Spotify en Windows.</item>
+///   <item>Notificar cambios de estado (<see cref="StateChanged"/>) y de canción, incluyendo la descarga de la carátula en bytes (<see cref="TrackChanged"/>).</item>
+///   <item>Ejecutar los controles de reproducción (play/pause, anterior y siguiente) sin consumir la API web de Spotify.</item>
+///   <item>Liberar las suscripciones a eventos de Windows al invocar <see cref="Dispose"/>.</item>
+/// </list>
+/// </remarks>
 public sealed class SmtcMediaSessionService : IMediaSessionService, IDisposable
 {
     private readonly object _sync = new();

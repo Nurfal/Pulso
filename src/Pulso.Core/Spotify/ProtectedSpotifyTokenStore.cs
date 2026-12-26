@@ -3,6 +3,14 @@ using System.Text.Json;
 
 namespace Pulso.Core.Spotify;
 
+/// <summary>
+/// Implementación de <see cref="ISpotifyTokenStore"/> que persiste los tokens OAuth
+/// de Spotify cifrados en disco mediante DPAPI de Windows.
+/// </summary>
+/// <remarks>
+/// Almacena los datos serializados en JSON dentro de <c>%LOCALAPPDATA%\Pulso\spotify-token.dat</c>
+/// utilizando el ámbito <see cref="DataProtectionScope.CurrentUser"/> para proteger las credenciales.
+/// </remarks>
 public sealed class ProtectedSpotifyTokenStore : ISpotifyTokenStore
 {
     private readonly string _path;

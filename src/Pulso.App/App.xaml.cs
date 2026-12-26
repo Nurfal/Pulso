@@ -12,6 +12,18 @@ using Pulso.Core.Audio;
 
 namespace Pulso.App;
 
+/// <summary>
+/// Punto de entrada y orquestador principal de la aplicación Pulso.
+/// </summary>
+/// <remarks>
+/// Se encarga de:
+/// <list type="bullet">
+///   <item>Crear y gestionar el icono y el menú contextual de la bandeja del sistema (system tray).</item>
+///   <item>Inicializar los servicios principales (SMTC, logging, OAuth, favoritos y volumen de Spotify) y el <see cref="PlayerViewModel"/> compartido.</item>
+///   <item>Detectar las barras de tareas disponibles y crear una instancia de <see cref="MainWindow"/> para cada una.</item>
+///   <item>Liberar los recursos (sesión de medios, icono y menú del tray) al cerrar la aplicación.</item>
+/// </list>
+/// </remarks>
 public partial class App : System.Windows.Application
 {
     private const string SpotifyClientId = "b1556e5378f74aa5ad3921334d9351a6";
@@ -64,13 +76,18 @@ public partial class App : System.Windows.Application
         base.OnExit(e);
     }
 
+    // TODO: añadir un archivo de recursos para permitir varios idiomas
     private void CreateTrayIcon()
     {
         var exitItem = new Forms.ToolStripMenuItem("Cerrar Pulso");
+        var optionsItem = new Forms.ToolStripMenuItem("Opciones");
         exitItem.Click += (_, _) => Shutdown();
+        // TODO: hacer ventana para opciones
+        optionsItem.Click += (_, _) => { };
 
         _contextMenu = new Forms.ContextMenuStrip();
         _contextMenu.Items.Add(exitItem);
+        _contextMenu.Items.Add(optionsItem);
 
         _trayIcon = CreateTrayIconFromIco();
         _notifyIcon = new Forms.NotifyIcon

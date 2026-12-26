@@ -2,6 +2,18 @@ using System.Globalization;
 
 namespace Pulso.Core.Logging;
 
+/// <summary>
+/// Implementación de <see cref="ILoggingService"/> que registra eventos, advertencias
+/// y errores de la aplicación en un archivo de texto local.
+/// </summary>
+/// <remarks>
+/// Se encarga de:
+/// <list type="bullet">
+///   <item>Escribir los registros en <c>%LOCALAPPDATA%\Pulso\pulso.log</c> por defecto (o en una ruta personalizada).</item>
+///   <item>Formatear cada entrada con fecha/hora ISO 8601 y nivel de severidad (<c>INFO</c>, <c>WARN</c>, <c>ERROR</c>).</item>
+///   <item>Garantizar escritura segura entre hilos mediante bloqueo (<c>lock</c>).</item>
+/// </list>
+/// </remarks>
 public sealed class FileLoggingService : ILoggingService
 {
     private readonly object _sync = new();

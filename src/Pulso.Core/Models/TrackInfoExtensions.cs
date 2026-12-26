@@ -1,5 +1,15 @@
 namespace Pulso.Core.Models;
 
+/// <summary>
+/// Métodos de extensión auxiliares para validar y generar claves de caché de <see cref="TrackInfo"/>.
+/// </summary>
+/// <remarks>
+/// Se encarga de:
+/// <list type="bullet">
+///   <item>Filtrar con <see cref="IsResolvable"/> anuncios, transiciones o metadatos genéricos para evitar peticiones inútiles a la API de Spotify.</item>
+///   <item>Generar con <see cref="GetCacheKey"/> una clave normalizada (<c>ARTISTA|TÍTULO</c>) para la caché de IDs de canciones.</item>
+/// </list>
+/// </remarks>
 public static class TrackInfoExtensions
 {
     private static readonly string[] TransitionTitles =

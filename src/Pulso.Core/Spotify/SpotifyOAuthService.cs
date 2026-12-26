@@ -3,6 +3,19 @@ using System.Text.Json;
 
 namespace Pulso.Core.Spotify;
 
+/// <summary>
+/// Servicio encargado de gestionar el ciclo completo de autenticación OAuth 2.0 con PKCE
+/// frente a la API de Spotify.
+/// </summary>
+/// <remarks>
+/// Se encarga de:
+/// <list type="bullet">
+///   <item>Verificar que la sesión cuente con los permisos (<c>RequiredScopes</c>) necesarios para biblioteca y reproducción.</item>
+///   <item>Reutilizar el token de acceso vigente o renovarlo automáticamente mediante <c>refresh_token</c>.</item>
+///   <item>Ejecutar el flujo interactivo en el navegador utilizando <see cref="SpotifyPkce"/> y <see cref="SpotifyCallbackListener"/> cuando no hay sesión válida.</item>
+///   <item>Persistir los tokens actualizados en <see cref="ISpotifyTokenStore"/>.</item>
+/// </list>
+/// </remarks>
 public sealed class SpotifyOAuthService : ISpotifyOAuthService
 {
     private const string AuthorizationEndpoint = "https://accounts.spotify.com/authorize";
