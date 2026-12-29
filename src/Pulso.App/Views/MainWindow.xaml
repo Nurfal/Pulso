@@ -47,6 +47,11 @@
                         ToolTip="Pausa/Reproducir" Content="{Binding PlayPauseGlyph}"/>
                 <Button Style="{StaticResource PlayerButtonStyle}" Command="{Binding NextCommand}"
                         ToolTip="Siguiente" Content="&#x25B6;|"/>
+                <Button Style="{StaticResource QueueButtonStyle}" Command="{Binding QueueCommand}"
+                        ToolTip="Añadir a la cola"
+                        Content="&#xE710;"
+                        FontFamily="Segoe MDL2 Assets"
+                        FontSize="12"/>
                 <Button Style="{StaticResource FavoriteButtonStyle}" Command="{Binding FavoriteCommand}"
                         ToolTip="Favoritos" Content="♥"/>
             </StackPanel>

@@ -44,6 +44,24 @@
         </Style.Triggers>
     </Style>
 
+    <Style x:Key="QueueButtonStyle"
+       TargetType="Button"
+       BasedOn="{StaticResource PlayerButtonStyle}">
+        <Setter Property="Foreground" Value="{StaticResource PulsoMutedBrush}"/>
+        <Style.Triggers>
+            <EventTrigger RoutedEvent="Click">
+                <BeginStoryboard>
+                    <Storyboard>
+                        <ColorAnimation Storyboard.TargetProperty="(Button.Foreground).(SolidColorBrush.Color)"
+                                        From="#FF1DB954"
+                                        To="#FF9A9A9A"
+                                        Duration="0:0:0.8" />
+                    </Storyboard>
+                </BeginStoryboard>
+            </EventTrigger>
+        </Style.Triggers>
+    </Style>
+
     <Style x:Key="VolumeSliderStyle" TargetType="Slider">
         <Setter Property="Minimum" Value="0"/>
         <Setter Property="Maximum" Value="100"/>

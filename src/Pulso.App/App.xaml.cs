@@ -9,6 +9,7 @@ using Pulso.Core.Media;
 using Pulso.Core.Spotify;
 using Pulso.Core.Logging;
 using Pulso.Core.Audio;
+using Pulso.Core.Settings;
 
 namespace Pulso.App;
 
@@ -28,10 +29,14 @@ public partial class App : System.Windows.Application
 {
     private const string SpotifyClientId = "b1556e5378f74aa5ad3921334d9351a6";
     private readonly List<MainWindow> _windows = [];
+    private SettingsWindow? _settingsWindow;
+    private HttpClient? _spotifyHttpClient;
     private SmtcMediaSessionService? _media;
     private Forms.NotifyIcon? _notifyIcon;
     private Forms.ContextMenuStrip? _contextMenu;
     private Icon? _trayIcon;
+    private ISettingsService? _settingsService;
+    private PulsoSettings _settings = new();
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -45,15 +50,33 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        _settingsService = new SettingsService();
+        _settings = _settingsService.Load();
         _media = new SmtcMediaSessionService();
         var logger = new FileLoggingService();
         var oauth = new SpotifyOAuthService(SpotifyClientId);
-        var spotifyHttpClient = new HttpClient();
+        _spotifyHttpClient = new HttpClient();
+        var trackIdCache = new SpotifyTrackIdCache();
+        var trackResolver = new SpotifyTrackResolver(
+            _spotifyHttpClient,
+            logger,
+            trackIdCache);
+
         var viewModel = new PlayerViewModel(
             _media,
-            new SpotifyFavoriteService(oauth, spotifyHttpClient, logger),
+            new SpotifyFavoriteService(
+                oauth,
+                _spotifyHttpClient,
+                logger,
+                trackIdCache,
+                trackResolver),
+            new SpotifyQueueService(
+                oauth,
+                _spotifyHttpClient,
+                trackResolver,
+                logger),
             new SpotifyVolumeService(
-                new SpotifyWebApiVolumeProvider(oauth, spotifyHttpClient)),
+                new SpotifyWebApiVolumeProvider(oauth, _spotifyHttpClient)),
             logger);
 
         foreach (var taskbar in taskbars)
@@ -63,7 +86,10 @@ public partial class App : System.Windows.Application
             window.Show();
         }
 
-        MainWindow = _windows[0];
+        ApplyTaskbarTarget(_settings.TaskbarTarget);
+        if (_windows.Count > 0)
+            MainWindow = _windows[0];
+
         await viewModel.InitializeAsync();
     }
 
@@ -73,21 +99,21 @@ public partial class App : System.Windows.Application
         _notifyIcon?.Dispose();
         _contextMenu?.Dispose();
         _trayIcon?.Dispose();
+        _spotifyHttpClient?.Dispose();
         base.OnExit(e);
     }
 
     // TODO: añadir un archivo de recursos para permitir varios idiomas
     private void CreateTrayIcon()
     {
-        var exitItem = new Forms.ToolStripMenuItem("Cerrar Pulso");
         var optionsItem = new Forms.ToolStripMenuItem("Opciones");
+        var exitItem = new Forms.ToolStripMenuItem("Cerrar Pulso");
+        optionsItem.Click += (_, _) => ShowSettingsWindow();
         exitItem.Click += (_, _) => Shutdown();
-        // TODO: hacer ventana para opciones
-        optionsItem.Click += (_, _) => { };
 
         _contextMenu = new Forms.ContextMenuStrip();
-        _contextMenu.Items.Add(exitItem);
         _contextMenu.Items.Add(optionsItem);
+        _contextMenu.Items.Add(exitItem);
 
         _trayIcon = CreateTrayIconFromIco();
         _notifyIcon = new Forms.NotifyIcon
@@ -106,5 +132,40 @@ public partial class App : System.Windows.Application
             ?? throw new InvalidOperationException(
                 "The embedded Pulso icon resource was not found.");
         return new Icon(stream);
+    }
+
+    private void ShowSettingsWindow()
+    {
+        if (_settingsWindow is not null)
+            {
+                _settingsWindow.Activate();
+                return;
+            }
+
+            if (_settingsService is null)
+                return;
+
+            _settingsWindow = new SettingsWindow(
+                _settingsService,
+                _settings,
+                ApplyTaskbarTarget);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show();
+            _settingsWindow.Activate();
+    }
+
+    private void ApplyTaskbarTarget(TaskbarTarget target)
+    {
+        for (int i = 0; i < _windows.Count; i++)
+        {
+            bool shouldShow = target switch
+            {
+                TaskbarTarget.Primary => i == 0,
+                TaskbarTarget.Secondary => i > 0,
+                _ => true
+            };
+
+            _windows[i].SetEnabledBySettings(shouldShow);
+        }
     }
 }

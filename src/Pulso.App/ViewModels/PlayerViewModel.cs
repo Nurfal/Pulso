@@ -18,6 +18,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
     private readonly IMediaSessionService _media;
     private readonly ISpotifyFavoriteService _favorites;
     private readonly ISpotifyVolumeService _volumeService;
+    private readonly ISpotifyQueueService _queueService;
     private readonly ILoggingService _logger;
     private readonly DispatcherTimer _volumeTimer =
         new() { Interval = TimeSpan.FromSeconds(5) };
@@ -41,12 +42,14 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
     public PlayerViewModel(
         IMediaSessionService media,
         ISpotifyFavoriteService favorites,
+        ISpotifyQueueService queueService,
         ISpotifyVolumeService volumeService,
         ILoggingService logger)
     {
         _media = media;
         _favorites = favorites;
         _volumeService = volumeService;
+        _queueService = queueService;
         _logger = logger;
         _volumeTimer.Tick += (_, _) => _ = RefreshVolumeAsync();
         _volumeWriteTimer.Tick += (_, _) =>
@@ -110,6 +113,10 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
             ToggleFavoriteAsync,
             () => State != PlayerState.Disabled && _currentTrack is not null,
             LogError);
+        QueueCommand = new RelayCommand(
+            QueueCurrentTrackAsync,
+            () => State != PlayerState.Disabled && _currentTrack is not null,
+            LogError);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -161,6 +168,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
     public ICommand PreviousCommand { get; }
     public ICommand NextCommand { get; }
     public ICommand FavoriteCommand { get; }
+    public ICommand QueueCommand { get; }
 
     public async Task InitializeAsync()
     {
@@ -177,6 +185,21 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         try
         {
             IsFavorite = await _favorites.ToggleFavoriteAsync(_currentTrack);
+        }
+        catch (Exception exception)
+        {
+            LogError(exception);
+        }
+    }
+
+    private async Task QueueCurrentTrackAsync()
+    {
+        if (_currentTrack is null) return;
+        if (!_queueService.IsAuthenticated)
+            await _queueService.AuthenticateAsync();
+        try
+        {
+            await _queueService.AddToQueueAsync(_currentTrack);
         }
         catch (Exception exception)
         {
@@ -282,6 +305,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         (PreviousCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (NextCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (FavoriteCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (QueueCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? name = null)

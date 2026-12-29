@@ -22,6 +22,7 @@ public partial class MainWindow : Window
 {
     private readonly TaskbarPositioner _positioner = new();
     private readonly nint _taskbarHandle;
+    private bool _isEnabledBySettings = true;
 
     public MainWindow(PlayerViewModel viewModel, nint taskbarHandle)
     {
@@ -35,6 +36,21 @@ public partial class MainWindow : Window
             Position();
             StartPositionMonitor();
         };
+    }
+
+    public void SetEnabledBySettings(bool enabled)
+    {
+        _isEnabledBySettings = enabled;
+
+        if (!enabled)
+        {
+            Opacity = 0;
+            Hide();
+            return;
+        }
+
+        Show();
+        Position();
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
@@ -52,6 +68,10 @@ public partial class MainWindow : Window
 
     private void Position()
     {
+        // Si está desactivada por las opciones del usuario, no la volvemos a mostrar
+        if (!_isEnabledBySettings)
+            return;
+
         var hwnd = new WindowInteropHelper(this).Handle;
         if (_positioner.IsExclusiveFullscreenLikely(_taskbarHandle))
         {
