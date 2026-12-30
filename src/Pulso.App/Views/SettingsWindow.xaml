@@ -180,6 +180,33 @@
                              GroupName="TaskbarTarget"
                              Style="{StaticResource PulsoRadioOptionStyle}"
                              Checked="TaskbarTarget_Changed"/>
+                
+                <!-- Botones visibles -->
+                <TextBlock Text="Botones del reproductor"
+                        Foreground="{StaticResource PulsoTextBrush}"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        Margin="0,12,0,10"/>
+
+                <CheckBox x:Name="ShowQueueCheck"
+                        Content="Mostrar botón de añadir a cola"
+                        Style="{StaticResource PulsoToggleOptionStyle}"
+                        Margin="0,0,0,8"
+                        Checked="ButtonVisibility_Changed"
+                        Unchecked="ButtonVisibility_Changed"/>
+
+                <CheckBox x:Name="ShowShuffleCheck"
+                        Content="Mostrar botón de aleatorio"
+                        Style="{StaticResource PulsoToggleOptionStyle}"
+                        Margin="0,0,0,8"
+                        Checked="ButtonVisibility_Changed"
+                        Unchecked="ButtonVisibility_Changed"/>
+
+                <CheckBox x:Name="ShowRepeatCheck"
+                        Content="Mostrar botón de repetir"
+                        Style="{StaticResource PulsoToggleOptionStyle}"
+                        Checked="ButtonVisibility_Changed"
+                        Unchecked="ButtonVisibility_Changed"/>
 
                 <!-- Separación y sección de sistema -->
                 <TextBlock Text="Sistema"

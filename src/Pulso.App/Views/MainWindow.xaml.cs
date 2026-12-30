@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Pulso.App.Native;
 using Pulso.App.ViewModels;
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
         DataContext = viewModel;
 
         SourceInitialized += OnSourceInitialized;
+        SizeChanged += (_, _) => Position();
         Loaded += (_, _) =>
         {
             Position();
@@ -80,7 +82,10 @@ public partial class MainWindow : Window
         }
         else
         {
-            var layoutChanged = _positioner.Position(hwnd, _taskbarHandle);
+            var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            var logicalWidth = DataContext is PlayerViewModel vm ? vm.PlayerWidth : 400;
+            var physicalWidth = (int)Math.Round(logicalWidth * dpi);
+            var layoutChanged = _positioner.Position(hwnd, _taskbarHandle, physicalWidth);
             Visibility = Visibility.Visible;
             if (layoutChanged ||
                 !NativeMethods.IsWindowAboveTaskbar(hwnd, _taskbarHandle))

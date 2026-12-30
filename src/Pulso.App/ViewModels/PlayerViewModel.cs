@@ -20,12 +20,62 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
     private readonly ISpotifyVolumeService _volumeService;
     private readonly ISpotifyQueueService _queueService;
     private readonly ILoggingService _logger;
+    private readonly ISpotifyPlaybackControlService _playbackControlService;
     private readonly DispatcherTimer _volumeTimer =
         new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer _volumeWriteTimer =
         new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly SemaphoreSlim _volumeWriteGate = new(1, 1);
     private readonly SemaphoreSlim _volumeRefreshGate = new(1, 1);
+    private RepeatMode _currentRepeatMode = RepeatMode.Off;
+    public RepeatMode CurrentRepeatMode
+    {
+        get => _currentRepeatMode;
+        set
+        {
+            if (_currentRepeatMode == value) return;
+            _currentRepeatMode = value;
+            OnPropertyChanged();
+        }
+    }
+    private bool _isShuffleEnabled;
+    private bool _showQueueButton = true;
+    private bool _showShuffleButton = true;
+    private bool _showRepeatButton = true;
+    public bool IsShuffleEnabled { get => _isShuffleEnabled; set => SetProperty(ref _isShuffleEnabled, value); }
+    public bool ShowQueueButton 
+    {
+        get => _showQueueButton;
+        set 
+        {
+            if (SetProperty(ref _showQueueButton, value))
+            {
+                OnPropertyChanged(nameof(PlayerWidth));
+            }
+        }
+    }
+    public bool ShowShuffleButton 
+    {
+        get => _showShuffleButton;
+        set
+        {
+            if (SetProperty(ref _showShuffleButton, value))
+            {
+                OnPropertyChanged(nameof(PlayerWidth));
+            }
+        }
+    }
+    public bool ShowRepeatButton 
+    {
+        get => _showRepeatButton;
+        set
+        {
+            if (SetProperty(ref _showRepeatButton, value))
+            {
+                OnPropertyChanged(nameof(PlayerWidth));
+            }
+        }
+    }
     private PlayerState _state = PlayerState.Disabled;
     private string _title = "Sin reproducción";
     private string _artist = "Spotify";
@@ -38,18 +88,63 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
     private BitmapImage? _artwork;
     private TrackInfo? _currentTrack;
     private int _trackGeneration;
+    public string Title { get => _title; private set => SetProperty(ref _title, value); }
+    public string Artist { get => _artist; private set => SetProperty(ref _artist, value); }
+    public bool IsFavorite { get => _isFavorite; private set => SetProperty(ref _isFavorite, value); }
+    public bool IsDisabled => State == PlayerState.Disabled;
+    public bool IsPaused => State == PlayerState.Paused;
+    public bool IsPlaying => State == PlayerState.Playing;
+    public string PlayPauseGlyph => State == PlayerState.Playing ? "Ⅱ" : "▶";
+    public BitmapImage? Artwork { get => _artwork; private set => SetProperty(ref _artwork, value); }
+    public bool IsVolumeAvailable
+    {
+        get => _isVolumeAvailable;
+        private set => SetProperty(ref _isVolumeAvailable, value);
+    }
+    public float Volume
+    {
+        get => _volume;
+        set
+        {
+            if (!SetProperty(ref _volume, value) || _isUpdatingVolume)
+                return;
+            _pendingVolume = value;
+            _volumeWriteTimer.Stop();
+            _volumeWriteTimer.Start();
+        }
+    }
+    public ICommand PlayPauseCommand { get; }
+    public ICommand PreviousCommand { get; }
+    public ICommand NextCommand { get; }
+    public ICommand FavoriteCommand { get; }
+    public ICommand QueueCommand { get; }
+    public ICommand ShuffleCommand { get; }
+    public ICommand RepeatCommand { get; }
+    public double PlayerWidth
+    {
+        get
+        {
+            var width = 400.0;
+            if (_showQueueButton) width += 32;
+            if (_showShuffleButton) width += 32;
+            if (_showRepeatButton) width += 32;
+            return width;
+        }
+    }
 
     public PlayerViewModel(
         IMediaSessionService media,
         ISpotifyFavoriteService favorites,
         ISpotifyQueueService queueService,
         ISpotifyVolumeService volumeService,
+        ISpotifyPlaybackControlService playbackControlService,
         ILoggingService logger)
     {
         _media = media;
         _favorites = favorites;
         _volumeService = volumeService;
         _queueService = queueService;
+        _playbackControlService = playbackControlService;
         _logger = logger;
         _volumeTimer.Tick += (_, _) => _ = RefreshVolumeAsync();
         _volumeWriteTimer.Tick += (_, _) =>
@@ -117,6 +212,14 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
             QueueCurrentTrackAsync,
             () => State != PlayerState.Disabled && _currentTrack is not null,
             LogError);
+        ShuffleCommand = new RelayCommand(
+            ToggleShuffleAsync,
+            () => State != PlayerState.Disabled,
+            LogError);
+        RepeatCommand = new RelayCommand(
+            CycleRepeatAsync,
+            () => State != PlayerState.Disabled,
+            LogError);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -137,43 +240,11 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         }
     }
 
-    public string Title { get => _title; private set => SetProperty(ref _title, value); }
-    public string Artist { get => _artist; private set => SetProperty(ref _artist, value); }
-    public bool IsFavorite { get => _isFavorite; private set => SetProperty(ref _isFavorite, value); }
-    public bool IsDisabled => State == PlayerState.Disabled;
-    public bool IsPaused => State == PlayerState.Paused;
-    public bool IsPlaying => State == PlayerState.Playing;
-    public string PlayPauseGlyph => State == PlayerState.Playing ? "Ⅱ" : "▶";
-    public BitmapImage? Artwork { get => _artwork; private set => SetProperty(ref _artwork, value); }
-    public bool IsVolumeAvailable
-    {
-        get => _isVolumeAvailable;
-        private set => SetProperty(ref _isVolumeAvailable, value);
-    }
-
-    public float Volume
-    {
-        get => _volume;
-        set
-        {
-            if (!SetProperty(ref _volume, value) || _isUpdatingVolume)
-                return;
-            _pendingVolume = value;
-            _volumeWriteTimer.Stop();
-            _volumeWriteTimer.Start();
-        }
-    }
-
-    public ICommand PlayPauseCommand { get; }
-    public ICommand PreviousCommand { get; }
-    public ICommand NextCommand { get; }
-    public ICommand FavoriteCommand { get; }
-    public ICommand QueueCommand { get; }
-
     public async Task InitializeAsync()
     {
         await _media.StartAsync();
         await RefreshVolumeAsync();
+        await RefreshPlaybackModesAsync();
         _volumeTimer.Start();
     }
 
@@ -306,6 +377,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
         (NextCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (FavoriteCommand as RelayCommand)?.RaiseCanExecuteChanged();
         (QueueCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (ShuffleCommand as RelayCommand)?.RaiseCanExecuteChanged();
+        (RepeatCommand as RelayCommand)?.RaiseCanExecuteChanged();
     }
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? name = null)
@@ -318,4 +391,49 @@ public sealed class PlayerViewModel : INotifyPropertyChanged
 
     private void OnPropertyChanged([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    
+    private async Task CycleRepeatAsync()
+    {
+        var next = CurrentRepeatMode switch
+        {
+            RepeatMode.Off => RepeatMode.Context,
+            RepeatMode.Context => RepeatMode.Track,
+            _ => RepeatMode.Off
+        };
+
+        var ok = await _playbackControlService.SetRepeatAsync(next);
+        if (ok)
+        {
+            CurrentRepeatMode = next;
+        }
+    }
+
+    private async Task ToggleShuffleAsync()
+    {
+        var next = !IsShuffleEnabled;
+        var ok = await _playbackControlService.SetShuffleAsync(next);
+        if (ok)
+        {
+            IsShuffleEnabled = next;
+        }
+    }
+
+    private async Task RefreshPlaybackModesAsync()
+    {
+        try
+        {
+            var modes = await _playbackControlService.GetPlaybackModesAsync();
+            if (modes is null) return;
+
+            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+            {
+                IsShuffleEnabled = modes.Value.Shuffle;
+                CurrentRepeatMode = modes.Value.Repeat;
+            });
+        }
+        catch (Exception exception)
+        {
+            LogError(exception);
+        }
+    }
 }

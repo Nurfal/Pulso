@@ -37,6 +37,7 @@ public partial class App : System.Windows.Application
     private Icon? _trayIcon;
     private ISettingsService? _settingsService;
     private PulsoSettings _settings = new();
+    private PlayerViewModel? _viewModel;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -62,7 +63,7 @@ public partial class App : System.Windows.Application
             logger,
             trackIdCache);
 
-        var viewModel = new PlayerViewModel(
+        _viewModel = new PlayerViewModel(
             _media,
             new SpotifyFavoriteService(
                 oauth,
@@ -77,11 +78,12 @@ public partial class App : System.Windows.Application
                 logger),
             new SpotifyVolumeService(
                 new SpotifyWebApiVolumeProvider(oauth, _spotifyHttpClient)),
+            new SpotifyPlaybackControlService(_spotifyHttpClient, oauth),
             logger);
 
         foreach (var taskbar in taskbars)
         {
-            var window = new MainWindow(viewModel, taskbar);
+            var window = new MainWindow(_viewModel, taskbar);
             _windows.Add(window);
             window.Show();
         }
@@ -90,7 +92,10 @@ public partial class App : System.Windows.Application
         if (_windows.Count > 0)
             MainWindow = _windows[0];
 
-        await viewModel.InitializeAsync();
+        _viewModel.ShowQueueButton = _settings.ShowQueueButton;
+        _viewModel.ShowShuffleButton = _settings.ShowShuffleButton;
+        _viewModel.ShowRepeatButton = _settings.ShowRepeatButton;
+        await _viewModel.InitializeAsync();
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -142,13 +147,19 @@ public partial class App : System.Windows.Application
                 return;
             }
 
-            if (_settingsService is null)
+            if (_settingsService is null || _viewModel is null)
                 return;
 
             _settingsWindow = new SettingsWindow(
                 _settingsService,
                 _settings,
-                ApplyTaskbarTarget);
+                ApplyTaskbarTarget,
+                settings =>
+                {
+                    _viewModel.ShowQueueButton = settings.ShowQueueButton;
+                    _viewModel.ShowShuffleButton = settings.ShowShuffleButton;
+                    _viewModel.ShowRepeatButton = settings.ShowRepeatButton;
+                });
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
             _settingsWindow.Show();
             _settingsWindow.Activate();

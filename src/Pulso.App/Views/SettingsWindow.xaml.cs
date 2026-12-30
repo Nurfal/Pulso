@@ -11,18 +11,21 @@ public partial class SettingsWindow : Window
     private readonly ISettingsService _settingsService;
     private readonly PulsoSettings _settings;
     private readonly Action<TaskbarTarget> _onTaskbarTargetChanged;
+    private readonly Action<PulsoSettings> _onButtonsVisibilityChanged;
     private readonly StartupService _startupService = new();
     private bool _isInitializing = true;
 
     public SettingsWindow(
         ISettingsService settingsService,
         PulsoSettings settings,
-        Action<TaskbarTarget> onTaskbarTargetChanged)
+        Action<TaskbarTarget> onTaskbarTargetChanged,
+        Action<PulsoSettings> onButtonsVisibilityChanged)
     {
         InitializeComponent();
         _settingsService = settingsService;
         _settings = settings;
         _onTaskbarTargetChanged = onTaskbarTargetChanged;
+        _onButtonsVisibilityChanged = onButtonsVisibilityChanged;
 
         switch (_settings.TaskbarTarget)
         {
@@ -37,6 +40,9 @@ public partial class SettingsWindow : Window
                 break;
         }
         StartWithWindowsCheck.IsChecked = _settings.StartWithWindows;
+        ShowQueueCheck.IsChecked = _settings.ShowQueueButton;
+        ShowShuffleCheck.IsChecked = _settings.ShowShuffleButton;
+        ShowRepeatCheck.IsChecked = _settings.ShowRepeatButton;
         _isInitializing = false;
     }
 
@@ -74,5 +80,15 @@ public partial class SettingsWindow : Window
         _settings.StartWithWindows = enabled;
         _settingsService.Save(_settings);
         _startupService.SetEnabled(enabled);
+    }
+    private void ButtonVisibility_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_isInitializing) return;
+
+        _settings.ShowQueueButton = ShowQueueCheck.IsChecked == true;
+        _settings.ShowShuffleButton = ShowShuffleCheck.IsChecked == true;
+        _settings.ShowRepeatButton = ShowRepeatCheck.IsChecked == true;
+        _settingsService.Save(_settings);
+        _onButtonsVisibilityChanged(_settings);
     }
 }

@@ -1,8 +1,9 @@
 <Window x:Class="Pulso.App.Views.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:models="clr-namespace:Pulso.Core.Models;assembly=Pulso.Core"
         Title="Pulso"
-        Width="430"
+        Width="{Binding PlayerWidth}"
         Height="48"
         WindowStyle="None"
         ResizeMode="NoResize"
@@ -13,6 +14,42 @@
         ShowActivated="False"
         ShowInTaskbar="False"
         Focusable="False">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+
+        <!-- Estilo para el botón de Aleatorio (gris apagado / verde activo) -->
+        <Style x:Key="ShuffleButtonStyle" TargetType="Button" BasedOn="{StaticResource PlayerButtonStyle}">
+            <Setter Property="Content" Value="&#xE8B1;"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{StaticResource PulsoMutedBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsShuffleEnabled}" Value="True">
+                    <Setter Property="Foreground" Value="#1DB954"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Estilo para el botón de Repetir (Off / Context / Track) -->
+        <Style x:Key="RepeatButtonStyle" TargetType="Button" BasedOn="{StaticResource PlayerButtonStyle}">
+            <Setter Property="Content" Value="&#xE8EE;"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{StaticResource PulsoMutedBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CurrentRepeatMode}" Value="{x:Static models:RepeatMode.Context}">
+                    <Setter Property="Foreground" Value="#1DB954"/>
+                    <Setter Property="ToolTip" Value="Repetir todo"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding CurrentRepeatMode}" Value="{x:Static models:RepeatMode.Track}">
+                    <Setter Property="Content" Value="&#xE8ED;"/>
+                    <Setter Property="Foreground" Value="#1DB954"/>
+                    <Setter Property="ToolTip" Value="Repetir canción"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
     <Border Background="{StaticResource PulsoSurfaceBrush}"
             CornerRadius="12"
             Padding="6"
@@ -28,8 +65,8 @@
             <Border Width="36" Height="36" CornerRadius="8" Background="#303030" ClipToBounds="True">
                 <Grid>
                     <Image Source="{Binding Artwork}" Stretch="UniformToFill"/>
-                <TextBlock Text="♪" FontSize="19" Foreground="{StaticResource PulsoMutedBrush}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <TextBlock Text="♪" FontSize="19" Foreground="{StaticResource PulsoMutedBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Grid>
             </Border>
 
@@ -41,13 +78,22 @@
             </StackPanel>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource ShuffleButtonStyle}"
+                        Command="{Binding ShuffleCommand}"
+                        Visibility="{Binding ShowShuffleButton, Converter={StaticResource BoolToVis}}"
+                        ToolTip="Aleatorio"/>
                 <Button Style="{StaticResource PlayerButtonStyle}" Command="{Binding PreviousCommand}"
                         ToolTip="Anterior" Content="|&#x25C0;" />
                 <Button Style="{StaticResource PlayerButtonStyle}" Command="{Binding PlayPauseCommand}"
                         ToolTip="Pausa/Reproducir" Content="{Binding PlayPauseGlyph}"/>
                 <Button Style="{StaticResource PlayerButtonStyle}" Command="{Binding NextCommand}"
                         ToolTip="Siguiente" Content="&#x25B6;|"/>
+                <Button Style="{StaticResource RepeatButtonStyle}"
+                        Command="{Binding RepeatCommand}"
+                        Visibility="{Binding ShowRepeatButton, Converter={StaticResource BoolToVis}}"
+                        ToolTip="Repetir"/>
                 <Button Style="{StaticResource QueueButtonStyle}" Command="{Binding QueueCommand}"
+                        Visibility="{Binding ShowQueueButton, Converter={StaticResource BoolToVis}}"
                         ToolTip="Añadir a la cola"
                         Content="&#xE710;"
                         FontFamily="Segoe MDL2 Assets"

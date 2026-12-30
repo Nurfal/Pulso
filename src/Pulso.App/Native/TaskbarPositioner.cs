@@ -15,7 +15,6 @@ namespace Pulso.App.Native;
 /// </remarks>
 public sealed class TaskbarPositioner
 {
-    private const int Width = 430;
     private const int Height = 48;
     private const int SecondaryClockWidth = 120;
     private const nint HwndTopmost = -1;
@@ -23,18 +22,18 @@ public sealed class TaskbarPositioner
     private const uint SwpNosendchanging = 0x0400;
     private TaskbarLayout? _lastLayout;
 
-    public bool Position(nint windowHandle, nint taskbarHandle)
+    public bool Position(nint windowHandle, nint taskbarHandle, int width)
     {
         if (!NativeMethods.GetWindowRect(taskbarHandle, out var taskbarRect))
             return false;
 
-        var x = taskbarRect.Right - Width - 8;
+        var x = taskbarRect.Right - width - 8;
         var primaryTaskbar = NativeMethods.FindWindowW("Shell_TrayWnd", null);
         if (taskbarHandle == primaryTaskbar)
         {
             var notify = NativeMethods.FindWindowExW(taskbarHandle, nint.Zero, "TrayNotifyWnd", null);
             if (notify != nint.Zero && NativeMethods.GetWindowRect(notify, out var notifyRect))
-                x = notifyRect.Left - Width - 8;
+                x = notifyRect.Left - width - 8;
         }
         else
         {
@@ -42,11 +41,11 @@ public sealed class TaskbarPositioner
         }
 
         var y = taskbarRect.Top + (taskbarRect.Bottom - taskbarRect.Top - Height) / 2;
-        var layout = new TaskbarLayout(x, y, Width, Height);
+        var layout = new TaskbarLayout(x, y, width, Height);
         if (_lastLayout == layout)
             return false;
 
-        NativeMethods.SetWindowPos(windowHandle, HwndTopmost, x, y, Width, Height,
+        NativeMethods.SetWindowPos(windowHandle, HwndTopmost, x, y, width, Height,
             SwpNoactivate | SwpNosendchanging);
         _lastLayout = layout;
         return true;
